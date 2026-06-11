@@ -1,0 +1,237 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f5;
+    color: #333;
+    font-size: 14px;
+}
+
+.report-wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+}
+
+/* ── Top bar ── */
+.report-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.report-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #111;
+}
+
+.report-date-input {
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 14px;
+    color: #333;
+    background: #fff;
+    outline: none;
+    cursor: pointer;
+}
+
+.report-date-input:focus { border-color: #7c3aed; }
+
+/* ── Summary ── */
+.report-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fff;
+    border: 1px solid #e8e8e8;
+    border-radius: 10px;
+    padding: 14px 20px;
+    margin-bottom: 16px;
+}
+
+.report-day-label {
+    font-size: 14px;
+    color: #666;
+    text-transform: capitalize;
+}
+
+.report-day-total {
+    font-size: 14px;
+    color: #555;
+}
+
+.report-day-total strong {
+    font-size: 18px;
+    font-weight: 700;
+    color: #7c3aed;
+    margin-left: 4px;
+}
+
+/* ── Task card ── */
+.task-card {
+    background: #fff;
+    border: 1px solid #e8e8e8;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    transition: border-color .15s;
+}
+
+.task-card--warn {
+    border-color: #fca5a5;
+    background: #fff9f9;
+}
+
+.task-card--over {
+    border-color: #fca5a5;
+    background: #fff5f5;
+}
+
+.task-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    gap: 12px;
+}
+
+.task-card-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: #111;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.task-card-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.task-card-dur {
+    font-size: 16px;
+    font-weight: 700;
+    color: #333;
+}
+
+.task-card-est {
+    font-size: 13px;
+    color: #aaa;
+}
+
+/* ── Badges ── */
+.task-badge {
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 2px 9px;
+    white-space: nowrap;
+}
+
+.task-badge--warn {
+    background: #fee2e2;
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+}
+
+.task-badge--over {
+    background: #dc2626;
+    color: #fff;
+}
+
+/* ── Progress bar ── */
+.task-progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px 12px;
+}
+
+.task-progress-track {
+    flex: 1;
+    height: 6px;
+    background: #f0f0f0;
+    border-radius: 99px;
+    overflow: hidden;
+}
+
+.task-progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: #7c3aed;
+    transition: width .3s ease;
+}
+
+.task-progress-fill--warn { background: #f97316; }
+.task-progress-fill--over { background: #dc2626; }
+
+.task-progress-pct {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    min-width: 36px;
+    text-align: right;
+}
+
+/* ── Intervals ── */
+.task-intervals {
+    border-top: 1px solid #f0f0f0;
+}
+
+.task-interval {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 18px;
+    border-bottom: 1px solid #f7f7f7;
+}
+
+.task-interval:last-child { border-bottom: none; }
+
+.task-interval-num {
+    font-size: 11px;
+    font-weight: 600;
+    color: #bbb;
+    min-width: 22px;
+}
+
+.task-interval-range {
+    font-size: 13px;
+    color: #555;
+    flex: 1;
+}
+
+.task-interval-dur {
+    font-size: 13px;
+    font-weight: 500;
+    color: #333;
+}
+
+/* ── States ── */
+.report-loading {
+    text-align: center;
+    color: #aaa;
+    padding: 48px 0;
+    font-size: 14px;
+}
+
+.report-empty {
+    text-align: center;
+    padding: 60px 0;
+    color: #aaa;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.report-empty p { font-size: 14px; }

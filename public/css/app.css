@@ -1,0 +1,127 @@
+/* ── App header ── */
+.app-header {
+    height: 52px;
+    background: #fff;
+    border-bottom: 1px solid #e8e8e8;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+
+.app-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: #7c3aed;
+    letter-spacing: .2px;
+}
+
+.hamburger {
+    background: none;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 4px;
+}
+
+.hamburger span {
+    display: block;
+    width: 20px;
+    height: 2px;
+    background: #555;
+    border-radius: 2px;
+    transition: background .15s;
+}
+
+.hamburger:hover span { background: #7c3aed; }
+
+/* ── Sidebar ── */
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 240px;
+    background: #fff;
+    border-right: 1px solid #e8e8e8;
+    box-shadow: 4px 0 20px rgba(0,0,0,.1);
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: transform .25s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar.open { transform: translateX(0); }
+
+.sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.sidebar-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #7c3aed;
+}
+
+.sidebar-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #aaa;
+    display: flex;
+    padding: 2px;
+}
+
+.sidebar-close:hover { color: #333; }
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 0;
+}
+
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    font-size: 14px;
+    color: #555;
+    text-decoration: none;
+    transition: background .15s, color .15s;
+}
+
+.sidebar-link:hover {
+    background: #f3f0ff;
+    color: #7c3aed;
+}
+
+.sidebar-link.active {
+    background: #f3f0ff;
+    color: #7c3aed;
+    font-weight: 600;
+}
+
+/* ── Backdrop ── */
+.nav-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.3);
+    z-index: 40;
+}
+
+.nav-backdrop.visible { display: block; }
+
+/* ── Main content ── */
+.app-main { min-height: calc(100vh - 52px); }
