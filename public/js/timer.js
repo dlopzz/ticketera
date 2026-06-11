@@ -186,7 +186,7 @@ createApp({
       }
 
       // Persiste en la BD
-      const res   = await fetch('/api/tasks', {
+      const res = await fetch('/api/tasks', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF() },
         body:    JSON.stringify({
@@ -198,6 +198,21 @@ createApp({
           estimated:        estimated ?? null,
         }),
       })
+
+      if (!res.ok) {
+        // Revertir el optimistic update
+        const entry = this.entries.find(e => e.description === desc && e.dateKey === dateKey)
+        if (entry) {
+          if (entry.sessions <= 1) {
+            this.entries = this.entries.filter(e => e !== entry)
+          } else {
+            entry.duration -= durationSeconds
+            entry.sessions--
+          }
+        }
+        return
+      }
+
       const saved = await res.json()
       const entry = this.entries.find(e => e.description === desc && e.dateKey === dateKey)
       if (entry) entry.id = saved.id
@@ -246,10 +261,14 @@ createApp({
         intervals:        [],
         loadingIntervals: true,
       }
-      const res  = await fetch(`/api/tasks/${entry.id}`)
-      const data = await res.json()
-      this.editModal.intervals        = data.intervals
-      this.editModal.loadingIntervals = false
+      try {
+        const res  = await fetch(`/api/tasks/${entry.id}`)
+        if (!res.ok) throw new Error('Error al cargar intervalos')
+        const data = await res.json()
+        this.editModal.intervals = data.intervals
+      } finally {
+        this.editModal.loadingIntervals = false
+      }
     },
 
     async saveEdit() {

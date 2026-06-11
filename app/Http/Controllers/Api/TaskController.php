@@ -7,7 +7,6 @@ use App\Models\Task;
 use App\Models\TimeEntry;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class TaskController extends Controller
 {
@@ -179,40 +178,4 @@ class TaskController extends Controller
         ]);
     }
 
-    public function sync(Request $request)
-    {
-        $request->validate([
-            'date'                              => 'required|date',
-            'tasks'                             => 'required|array',
-            'tasks.*.description'               => 'required|string|max:255',
-            'tasks.*.estimated'                 => 'nullable|string|max:10',
-            'tasks.*.intervals'                 => 'required|array',
-            'tasks.*.intervals.*.startedAt'     => 'required|date',
-            'tasks.*.intervals.*.endedAt'       => 'required|date',
-            'tasks.*.intervals.*.durationSeconds' => 'required|integer|min:1',
-        ]);
-
-        DB::transaction(function () use ($request) {
-            // Elimina el día completo (cascade borra time_entries)
-            Task::where('date', $request->date)->delete();
-
-            foreach ($request->tasks as $taskData) {
-                $task = Task::create([
-                    'description' => $taskData['description'],
-                    'date'        => $request->date,
-                    'estimated'   => $taskData['estimated'] ?? null,
-                ]);
-
-                foreach ($taskData['intervals'] as $interval) {
-                    $task->timeEntries()->create([
-                        'started_at'       => $interval['startedAt'],
-                        'ended_at'         => $interval['endedAt'],
-                        'duration_seconds' => $interval['durationSeconds'],
-                    ]);
-                }
-            }
-        });
-
-        return response()->json(['synced' => count($request->tasks)]);
-    }
 }
