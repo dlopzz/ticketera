@@ -12,5 +12,6 @@
 
 @push('scripts')
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="{{ asset('js/utils.js') }}"></script>
     <script src="{{ asset('js/timer.js') }}"></script>
 @endpush

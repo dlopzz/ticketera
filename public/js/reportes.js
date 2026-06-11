@@ -1,22 +1,11 @@
 const { createApp } = Vue
 
-function formatTime(seconds) {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = seconds % 60
-  return [h, m, s].map(v => String(v).padStart(2, '0')).join(':')
-}
-
-function todayStr() {
-  const d = new Date()
-  const p = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
+// formatTime, toDateKey — from utils.js
 
 createApp({
   data() {
     return {
-      selectedDate: todayStr(),
+      selectedDate: toDateKey(new Date()),
       tasks:        [],
       totalSeconds: 0,
       loading:      false,

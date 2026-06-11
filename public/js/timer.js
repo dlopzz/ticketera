@@ -2,33 +2,16 @@ const { createApp } = Vue
 
 const CSRF = () => document.querySelector('meta[name="csrf-token"]').content
 
-function toDateKey(date) {
-  const p = n => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`
-}
+// formatTime, toDateKey, localDateTimeStr, EstimatedPicker — from utils.js
 
 function clockStr(date) {
   return date.toTimeString().slice(0, 5)
 }
 
-// Hora local como string para la BD (evita el offset UTC de toISOString)
-function localDateTimeStr(date) {
-  const p = n => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${p(date.getMonth()+1)}-${p(date.getDate())} ` +
-         `${p(date.getHours())}:${p(date.getMinutes())}:${p(date.getSeconds())}`
-}
-
-function formatTime(seconds) {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = seconds % 60
-  return [h, m, s].map(v => String(v).padStart(2, '0')).join(':')
-}
-
 function startOfWeek() {
   const d   = new Date()
   const day = d.getDay()
-  const diff = day === 0 ? -6 : 1 - day // lunes como inicio
+  const diff = day === 0 ? -6 : 1 - day
   d.setDate(d.getDate() + diff)
   d.setHours(0, 0, 0, 0)
   return toDateKey(d)
@@ -56,10 +39,9 @@ createApp({
       entries:     [],
       estimatedH:  0,
       estimatedM:  0,
-      showPicker:  false,
       loading:     false,
       deleteModal: { show: false, entryId: null, description: '' },
-      editModal:   { show: false, entryId: null, description: '', estimatedH: 0, estimatedM: 0, showPicker: false, intervals: [], loadingIntervals: false },
+      editModal:   { show: false, entryId: null, description: '', estimatedH: 0, estimatedM: 0, intervals: [], loadingIntervals: false },
     }
   },
 
@@ -74,10 +56,6 @@ createApp({
     estimatedLabel() {
       if (!this.estimatedH && !this.estimatedM) return null
       return `${this.estimatedH}:${String(this.estimatedM).padStart(2, '0')}`
-    },
-    editEstimatedLabel() {
-      if (!this.editModal.estimatedH && !this.editModal.estimatedM) return null
-      return `${this.editModal.estimatedH}:${String(this.editModal.estimatedM).padStart(2, '0')}`
     },
     groupedEntries() {
       const map = {}
@@ -147,7 +125,6 @@ createApp({
       clearInterval(this.intervalId)
       this.isRunning = false
 
-      // Captura estado antes de resetear (evita race condition con resumeEntry)
       const elapsed    = this.elapsed
       const startedAt  = this.startedAt
       const desc       = this.description.trim() || '(sin descripción)'
@@ -161,11 +138,11 @@ createApp({
 
       if (elapsed < 1) return
 
-      const endedAt        = new Date()
-      const dateKey        = toDateKey(endedAt)
-      const durationSeconds = Math.max(60, elapsed) // mínimo 1 minuto
+      const endedAt         = new Date()
+      const dateKey         = toDateKey(endedAt)
+      const durationSeconds = Math.max(60, elapsed)
 
-      // Actualiza UI inmediatamente
+      // Optimistic update
       const existing = this.entries.find(e => e.description === desc && e.dateKey === dateKey)
       if (existing) {
         existing.duration += durationSeconds
@@ -185,7 +162,6 @@ createApp({
         })
       }
 
-      // Persiste en la BD
       const res = await fetch('/api/tasks', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF() },
@@ -200,7 +176,7 @@ createApp({
       })
 
       if (!res.ok) {
-        // Revertir el optimistic update
+        // Revert optimistic update
         const entry = this.entries.find(e => e.description === desc && e.dateKey === dateKey)
         if (entry) {
           if (entry.sessions <= 1) {
@@ -230,13 +206,18 @@ createApp({
     },
 
     async confirmDelete() {
-      const id = this.deleteModal.entryId
-      this.entries         = this.entries.filter(e => e.id !== id)
+      const id      = this.deleteModal.entryId
+      const removed = this.entries.find(e => e.id === id)
+      const idx     = this.entries.indexOf(removed)
+      this.entries          = this.entries.filter(e => e.id !== id)
       this.deleteModal.show = false
-      await fetch(`/api/tasks/${id}`, {
+      const res = await fetch(`/api/tasks/${id}`, {
         method:  'DELETE',
         headers: { 'X-CSRF-TOKEN': CSRF() },
       })
+      if (!res.ok && removed) {
+        this.entries.splice(idx, 0, removed)
+      }
     },
 
     cancelDelete() {
@@ -257,7 +238,6 @@ createApp({
         description:      entry.description,
         estimatedH:       h,
         estimatedM:       m,
-        showPicker:       false,
         intervals:        [],
         loadingIntervals: true,
       }
@@ -280,7 +260,7 @@ createApp({
 
       this.editModal.show = false
 
-      await fetch(`/api/tasks/${entryId}`, {
+      const res = await fetch(`/api/tasks/${entryId}`, {
         method:  'PUT',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF() },
         body:    JSON.stringify({
@@ -294,19 +274,24 @@ createApp({
         }),
       })
 
-      await this.fetchEntries()
+      if (!res.ok) { await this.fetchEntries(); return }
+
+      const saved = await res.json()
+
+      if (saved.id === entryId) {
+        // Simple update: same task
+        const idx = this.entries.findIndex(e => e.id === entryId)
+        if (idx !== -1) this.entries[idx] = this.taskToEntry(saved)
+      } else {
+        // Merge: old task absorbed into an existing one
+        this.entries = this.entries.filter(e => e.id !== entryId)
+        const mergeIdx = this.entries.findIndex(e => e.id === saved.id)
+        if (mergeIdx !== -1) this.entries[mergeIdx] = this.taskToEntry(saved)
+      }
     },
 
     cancelEdit() {
       this.editModal.show = false
-    },
-
-    isNearEstimate(entry) {
-      if (!entry.estimated) return false
-      const [h, m] = entry.estimated.split(':').map(Number)
-      const estimatedSecs = h * 3600 + m * 60
-      if (estimatedSecs === 0) return false
-      return entry.duration >= estimatedSecs - 300
     },
 
     recalcInterval(interval) {
@@ -318,10 +303,12 @@ createApp({
       interval.duration_seconds = end - start
     },
 
-    // ── Estimated picker (timer bar) ──────────────────────────────
-    clearEstimated() {
-      this.estimatedH = 0
-      this.estimatedM = 0
+    isNearEstimate(entry) {
+      if (!entry.estimated) return false
+      const [h, m] = entry.estimated.split(':').map(Number)
+      const estimatedSecs = h * 3600 + m * 60
+      if (estimatedSecs === 0) return false
+      return entry.duration >= estimatedSecs - 300
     },
 
     formatTime,
@@ -338,39 +325,10 @@ createApp({
         <input type="text" v-model="description" placeholder="What are you working on?">
         <div class="divider"></div>
 
-        <div class="estimated-wrap">
-          <button class="estimated-btn" @click="showPicker = !showPicker">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/>
-              <polyline points="12 6 12 12 16 14"/>
-            </svg>
-            <span :class="estimatedLabel ? 'estimated-value' : 'estimated-placeholder'">
-              {{ estimatedLabel || 'Estimado' }}
-            </span>
-          </button>
-          <div v-if="showPicker" class="picker-backdrop" @click="showPicker = false"></div>
-          <div v-if="showPicker" class="estimated-picker">
-            <div class="picker-header">Tiempo estimado</div>
-            <div class="picker-cols">
-              <div class="picker-col">
-                <div class="picker-col-title">Horas</div>
-                <div v-for="h in [0,1,2,3,4,5,6,7,8,9,10,11,12]" :key="h"
-                  class="picker-option" :class="{ 'picker-option-selected': estimatedH === h }"
-                  @click="estimatedH = h">{{ h }}h</div>
-              </div>
-              <div class="picker-col">
-                <div class="picker-col-title">Minutos</div>
-                <div v-for="m in [0,15,30,45]" :key="m"
-                  class="picker-option" :class="{ 'picker-option-selected': estimatedM === m }"
-                  @click="estimatedM = m">{{ String(m).padStart(2, '0') }}</div>
-              </div>
-            </div>
-            <div class="picker-footer">
-              <button class="picker-clear" @click="clearEstimated">Limpiar</button>
-              <button class="picker-confirm" @click="showPicker = false">Listo</button>
-            </div>
-          </div>
-        </div>
+        <estimated-picker
+          v-model:hours="estimatedH"
+          v-model:minutes="estimatedM"
+        ></estimated-picker>
 
         <div class="divider"></div>
         <span class="timer-display">{{ formattedElapsed }}</span>
@@ -447,39 +405,11 @@ createApp({
 
           <div class="edit-field">
             <label class="edit-label">Tiempo estimado</label>
-            <div class="estimated-wrap">
-              <button class="estimated-btn" @click="editModal.showPicker = !editModal.showPicker">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"/>
-                  <polyline points="12 6 12 12 16 14"/>
-                </svg>
-                <span :class="editEstimatedLabel ? 'estimated-value' : 'estimated-placeholder'">
-                  {{ editEstimatedLabel || 'Sin estimado' }}
-                </span>
-              </button>
-              <div v-if="editModal.showPicker" class="picker-backdrop" @click="editModal.showPicker = false"></div>
-              <div v-if="editModal.showPicker" class="estimated-picker">
-                <div class="picker-header">Tiempo estimado</div>
-                <div class="picker-cols">
-                  <div class="picker-col">
-                    <div class="picker-col-title">Horas</div>
-                    <div v-for="h in [0,1,2,3,4,5,6,7,8,9,10,11,12]" :key="h"
-                      class="picker-option" :class="{ 'picker-option-selected': editModal.estimatedH === h }"
-                      @click="editModal.estimatedH = h">{{ h }}h</div>
-                  </div>
-                  <div class="picker-col">
-                    <div class="picker-col-title">Minutos</div>
-                    <div v-for="m in [0,15,30,45]" :key="m"
-                      class="picker-option" :class="{ 'picker-option-selected': editModal.estimatedM === m }"
-                      @click="editModal.estimatedM = m">{{ String(m).padStart(2, '00') }}</div>
-                  </div>
-                </div>
-                <div class="picker-footer">
-                  <button class="picker-clear" @click="editModal.estimatedH = 0; editModal.estimatedM = 0">Limpiar</button>
-                  <button class="picker-confirm" @click="editModal.showPicker = false">Listo</button>
-                </div>
-              </div>
-            </div>
+            <estimated-picker
+              v-model:hours="editModal.estimatedH"
+              v-model:minutes="editModal.estimatedM"
+              placeholder="Sin estimado"
+            ></estimated-picker>
           </div>
 
           <div class="edit-field">
@@ -514,4 +444,4 @@ createApp({
       </div>
     </div>
   `,
-}).mount('#timer-app')
+}).component('EstimatedPicker', EstimatedPicker).mount('#timer-app')
